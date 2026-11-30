@@ -967,7 +967,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.21"; // ← change here on every release
+var APP_VERSION = "v15.22"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -2497,9 +2497,10 @@ var COURIER_RULES = {
     // A row pulled from the Package Tracker brings the courier its label names (prefillFromTracker).
     'IBI Website':  { allow:null, pick:'ST Courier', hint:'IBI Website → ST Courier, or the Shiprocket courier on the label (Amazon Shipping, Delhivery, Xpressbees…). Change it if the label names another courier.' },
     // v15.18: couriers not known yet, staff choose what the label names.
-    // v15.21: the first real Mystore order (OID1553164, 30 Nov 2026) shipped by Amazon Shipping, booked by Mystore.
-    // A row pulled from the Package Tracker brings the courier its label names.
-    'MyStore.in':   { allow:null, pick:'Amazon Shipping', hint:'MyStore.in → Amazon Shipping (booked by Mystore). Change it if the label names another courier.' },
+    // v15.22: Mystore books the courier PER ORDER - Amazon Shipping on OID1553164, Delhivery on OID1553443
+    // (both 30 Nov 2026) - so nothing is pre-picked. A row pulled from the Package Tracker brings the
+    // courier its label names; otherwise staff choose it from the label.
+    'MyStore.in':   { allow:null, hint:'MyStore.in → choose the courier printed on the label (Mystore books Amazon Shipping, Delhivery and others per order)' },
     'IndiaMart':    { allow:null, hint:'IndiaMart → choose the courier named on the invoice or slip' },
     'Offline':      { allow:'Delhivery',  hint:'Locked: Offline → Delhivery only' }
 };
