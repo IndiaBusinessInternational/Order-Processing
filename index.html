@@ -744,7 +744,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
             <option value="ST Courier" id="opt-stcourier">ST Courier</option>
             <!-- v15.19 (Founder, 22 Nov 2026): Shiprocket couriers for IBI Website and other own-shipping orders.
                  Values are the same names the IBI Package Tracker saves. -->
-            <option value="Amazon Shipping">Amazon Shipping (Shiprocket)</option>
+            <option value="Amazon Shipping">Amazon Shipping</option>
             <option value="Xpressbees">Xpressbees</option>
             <option value="Ekart">Ekart (Shiprocket)</option>
             <option value="DTDC">DTDC</option>
@@ -967,7 +967,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.20"; // ← change here on every release
+var APP_VERSION = "v15.21"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -2497,7 +2497,9 @@ var COURIER_RULES = {
     // A row pulled from the Package Tracker brings the courier its label names (prefillFromTracker).
     'IBI Website':  { allow:null, pick:'ST Courier', hint:'IBI Website → ST Courier, or the Shiprocket courier on the label (Amazon Shipping, Delhivery, Xpressbees…). Change it if the label names another courier.' },
     // v15.18: couriers not known yet, staff choose what the label names.
-    'MyStore.in':   { allow:null, hint:'MyStore.in → choose the courier named on the label' },
+    // v15.21: the first real Mystore order (OID1553164, 30 Nov 2026) shipped by Amazon Shipping, booked by Mystore.
+    // A row pulled from the Package Tracker brings the courier its label names.
+    'MyStore.in':   { allow:null, pick:'Amazon Shipping', hint:'MyStore.in → Amazon Shipping (booked by Mystore). Change it if the label names another courier.' },
     'IndiaMart':    { allow:null, hint:'IndiaMart → choose the courier named on the invoice or slip' },
     'Offline':      { allow:'Delhivery',  hint:'Locked: Offline → Delhivery only' }
 };
