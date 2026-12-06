@@ -967,7 +967,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.22"; // ← change here on every release
+var APP_VERSION = "v15.23"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -1915,9 +1915,22 @@ function stkNorm(s) {
     .replace(/\bSKU\s*:.*$/i, '').replace(/\bHSN\s*:\s*\d+/i, '')
     .toLowerCase().replace(/×/g, 'x').replace(/[^\w.\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+/* The seller SKU decides the pack when it states one (…-2QTY, …-4Q): keep in step
+   with _opSkuOf_ / _opSkuPack_ in the .gs files. */
+function stkSkuPack(title){
+  var s = String(title==null?'':title), re = /\bSKU\s*:\s*([^|;]+)/gi, m, last = '';
+  while ((m = re.exec(s))) last = m[1];
+  if (!last) s.split('|').slice(1).forEach(function(seg){
+    var t = seg.trim();
+    if (/^(?=[^\s]*\d)[A-Z0-9][A-Z0-9\-_]{3,}$/i.test(t) && !/^B0[A-Z0-9]{8}$/i.test(t)) last = t;
+  });
+  var q = last.replace(/\bHSN\b.*$/i,'').trim().match(/(?:^|[\-_ ])(\d{1,3})[\-_ ]?(?:qty|quantity|q|pcs|pc)(?=$|[\-_ ])/i);
+  return q ? (parseInt(q[1],10)||0) : 0;
+}
 function stkPack(name) {
+  const sp = stkSkuPack(name); if (sp) return sp;
   var n = stkNorm(name), m;
-  if ((m = n.match(/\b(\d+)\s*qty\b/)))               return parseInt(m[1], 10) || 1;
+  if ((m = n.match(/\b(\d+)\s*(?:qty|quantity)\b/)))               return parseInt(m[1], 10) || 1;
   if ((m = n.match(/\b(?:pack|set)\s+of\s+(\d+)\b/))) return parseInt(m[1], 10) || 1;
   if ((m = n.match(/\b(\d+)\s*(?:pieces|pcs)\b/)))    return parseInt(m[1], 10) || 1;
   return 1;   // nothing stated = a single unit, which is what those rows are
@@ -1928,6 +1941,15 @@ function stkOrderPack() {
 }
 
 function stkEl(id) { return document.getElementById(id); }
+/* One order line naming several different listings: Qty Sold already counts every
+   piece (keep in step with _opComboTimes_ in the .gs). */
+function stkComboTimes(sold) {
+  var m = String((stkEl('productInput') || {}).value || '').match(/\bSKU\s*:\s*([^|]+)/i);
+  var skus = (m ? m[1].split(';') : []).map(function (x) { return x.trim(); }).filter(Boolean);
+  if (skus.filter(function (x, i) { return skus.indexOf(x) === i; }).length < 2) return sold;
+  var per = stkLines().reduce(function (a, l) { return a + l.qty; }, 0);
+  return (per > 0 && sold % per === 0) ? sold / per : sold;
+}
 function stkQty()  { var q = parseInt((stkEl('saleQty') || {}).value, 10); return (isNaN(q) || q < 1) ? 1 : q; }
 
 function stkLookup(force) {
@@ -2028,7 +2050,7 @@ function stkPaint() {
     : '';
 
   if (stkIsCombo()) {
-    var lines = stkLines(), packOk = stkComboPackOk(), sold = stkQty();
+    var lines = stkLines(), packOk = stkComboPackOk(), sold = stkComboTimes(stkQty());
     var btn = 'min-width:36px;height:36px;padding:0 10px;background:transparent;color:#00c5ff;border:1px solid rgba(0,197,255,.5);border-radius:6px;font-size:16px;font-weight:800;cursor:pointer;';
     body.innerHTML =
       '<div style="font-weight:800;color:#00c5ff;font-size:12.5px;letter-spacing:.04em;">COMBO — ' + lines.length +
