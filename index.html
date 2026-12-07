@@ -186,6 +186,9 @@ body::before{
 [data-theme="light"] .tog-icon.sun {opacity:0;}
 [data-theme="dark"]  .tog-icon.moon{opacity:0;}
 [data-theme="dark"]  .tog-icon.sun {opacity:1;}
+/* v15.24: "Send a different size" — amber that stays readable on both themes. */
+.stk-amber{color:#b45309;}
+[data-theme="dark"] .stk-amber{color:#ffb74d;}
 
 /* ── CONTAINER ── */
 .wrap{position:relative;z-index:1;max-width:600px;margin:0 auto;padding:18px 16px 0;}
@@ -848,6 +851,9 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
       <!-- v15.2: a combo / multi-item order — JSON [{id, qty}] of EVERY line when the
            packer added a second item; empty for an ordinary one-item order. -->
       <input type="hidden" name="stockLines" id="stockLines" value=""/>
+      <!-- v15.24: "Send a different size" — the listing's OWN stock row when this one
+           order goes out in another size (stockId then = the size sent). Empty otherwise. -->
+      <input type="hidden" name="stockSwapFrom" id="stockSwapFrom" value=""/>
 
       <div class="section-label">Dimensions (Product)</div>
       <div class="grid-4">
@@ -967,7 +973,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.23"; // ← change here on every release
+var APP_VERSION = "v15.24"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -1199,11 +1205,20 @@ function _opWait(ms){ return new Promise(function(res){ setTimeout(res, ms); });
    Submit ID, or same Order ID + product within 30 min → the first serial comes
    back with duplicate:true). Only then may the page re-send a save by itself. */
 var _opIdem = null;
+/* v15.24 — GAS v15.24+ lists 'swap': it deducts a "different size" order from the
+   size sent WITHOUT remembering it. An older script would remember it for the
+   listing, so the page offers the swap only after the backend says it can. */
+var _opHasSwap = null;
+function _opSetSwap(features){
+  var had = _opHasSwap;
+  _opHasSwap = features.indexOf('swap') !== -1;
+  if (had !== _opHasSwap && typeof stkPaint === 'function' && typeof STK !== 'undefined' && STK.choice) stkPaint();
+}
 (function(){
   try {
     fetch(SCRIPT_URL + '?action=ping&t=' + Date.now(), { signal: _opSignal(OP_TRY_MS) })
       .then(function(r){ return r.json(); })
-      .then(function(j){ if (j && Array.isArray(j.features)) _opIdem = j.features.indexOf('idem') !== -1; })
+      .then(function(j){ if (j && Array.isArray(j.features)) { _opIdem = j.features.indexOf('idem') !== -1; _opSetSwap(j.features); } })
       .catch(function(){});
   } catch(e){}
 })();
@@ -1217,7 +1232,7 @@ function _opEnsureIdem(){
     return fetch(SCRIPT_URL + '?action=ping&t=' + Date.now(), { signal: _opSignal(OP_TRY_MS) })
       .then(function(r){ return r.text(); });
   }, null, { net: false }).then(function(j){
-    if (j && Array.isArray(j.features)) _opIdem = j.features.indexOf('idem') !== -1;
+    if (j && Array.isArray(j.features)) { _opIdem = j.features.indexOf('idem') !== -1; _opSetSwap(j.features); }
     return _opIdem === true;
   });
 }
@@ -1334,6 +1349,7 @@ function _opBackendHasLogin(onRetry, lastErr){
       if (!j) return null;
       _opHasLogin = !!(Array.isArray(j.features) && j.features.indexOf('login') !== -1);
       _opIdem = !!(Array.isArray(j.features) && j.features.indexOf('idem') !== -1);
+      if (Array.isArray(j.features)) _opSetSwap(j.features);
       if (j.version) _opBackendVer = j.version;
       return _opHasLogin;
     });
@@ -1838,7 +1854,35 @@ function fjPromptKey(force) {
    A weak guess is deliberately NOT pre-selected — a confirmation step that
    pre-ticks rubbish just launders the mistake.                              */
 var STK = { list: [], choice: null, source: '', seq: 0, lastTitle: '',
-            extra: [], mainQty: 1, pickFor: 'main' };
+            extra: [], mainQty: 1, pickFor: 'main', swap: null };
+
+/* ── v15.24: SEND A DIFFERENT SIZE (this order only) ───────────────────────
+   7 Dec 2026: the Kanyakumari GI stone diya ran out with one order left, and the
+   10 cm Big diya went instead. "Change" cannot do this — a hand-pick is REMEMBERED
+   for the listing, so every later order would come off the wrong shelf. A swap
+   deducts THIS order from the size actually packed, says so on the order row, and
+   leaves the listing's link alone. STK.swap = { row: size sent, from: STK.choice }.
+   Offered for stone diyas only (Founder's request), and only once the backend
+   lists 'swap' — an older script would remember the swapped size (_opHasSwap). */
+var STK_SWAP_FAMILY = /\bstone\s*diyas?\b/i;
+function stkSwapable(row) {
+  return !!row && STK_SWAP_FAMILY.test(String(row.product || '')) && !/\b(carton|box)\b/i.test(String(row.product || ''));
+}
+/** The shelf this order really comes off: the swapped size, else line 1. */
+function stkSentRow() { return STK.swap ? STK.swap.row : STK.choice; }
+function stkSwapOpen() {
+  if (!STK.choice || stkIsCombo()) return;
+  STK.pickFor = 'swap';
+  var p = stkEl('stockPicker');
+  if (p) p.style.display = 'none';           // stkOpenPicker toggles; force it open
+  stkOpenPicker();
+}
+function stkSwapUndo() {
+  STK.swap = null;
+  var p = stkEl('stockPicker'); if (p && STK.pickFor === 'swap') p.style.display = 'none';
+  STK.pickFor = 'main';
+  stkPaint();
+}
 
 /* ── v15.2: COMBO / MULTI-ITEM ─────────────────────────────────────────────
    One order line can sell several different pieces — a combo listing
@@ -1867,11 +1911,12 @@ function stkComboPackOk() {
    over instead of closing it. */
 function stkChange() {
   var p = stkEl('stockPicker');
-  if (p && p.style.display === 'block' && STK.pickFor === 'add') p.style.display = 'none';
+  if (p && p.style.display === 'block' && STK.pickFor !== 'main') p.style.display = 'none';
   STK.pickFor = 'main';
   stkOpenPicker();
 }
 function stkAddItem() {
+  STK.swap = null;                            // a combo and a swap never mix
   STK.pickFor = 'add';
   var p = stkEl('stockPicker');
   if (p) p.style.display = 'none';           // stkOpenPicker toggles; force it open
@@ -1883,6 +1928,7 @@ function stkLineQty(i, delta) {
   stkPaint();
 }
 function stkRemoveLine(i) {
+  STK.swap = null;
   if (i === 0) {
     // Line 1 removed: the next line moves up and becomes the main item.
     var nx = STK.extra.shift();
@@ -2012,7 +2058,7 @@ function stkTry(title, mySeq, attempt) {
     STK.choice = res.choice || null;
     STK.options = res.options || [];
     // v15.2: a remembered combo arrives as `lines` — line 1 is the choice.
-    STK.extra = []; STK.mainQty = 1;
+    STK.extra = []; STK.mainQty = 1; STK.swap = null;
     if (res.lines && res.lines.length >= 2) {
       STK.choice  = res.lines[0];
       STK.mainQty = Math.max(1, parseInt(res.lines[0].qty, 10) || 1);
@@ -2040,10 +2086,16 @@ function stkPaint() {
   if (!String((stkEl('productInput') || {}).value || '').trim()) {
     panel.style.display = 'none'; hid.value = '';
     var hl0 = stkEl('stockLines'); if (hl0) hl0.value = '';
+    var hs0 = stkEl('stockSwapFrom'); if (hs0) hs0.value = '';
     return;
   }
   panel.style.display = 'block';
-  hid.value = STK.choice ? STK.choice.id : '';
+  // v15.24: a swap never survives a combo, or a backend that would remember it.
+  if (STK.swap && (stkIsCombo() || !STK.choice || _opHasSwap !== true)) STK.swap = null;
+  var sentRow = stkSentRow();
+  hid.value = sentRow ? sentRow.id : '';
+  var hsw = stkEl('stockSwapFrom');
+  if (hsw) hsw.value = STK.swap ? STK.choice.id : '';
   var linesEl = stkEl('stockLines');
   if (linesEl) linesEl.value = stkIsCombo()
     ? JSON.stringify(stkLines().map(function (l) { return { id: l.row.id, qty: l.qty }; }))
@@ -2082,6 +2134,27 @@ function stkPaint() {
         (STK.source === 'remembered'
           ? 'Remembered combo from the last time this listing was packed.'
           : 'Saved as this listing\'s combo — next time every item fills in by itself.') +
+      '</div>';
+  } else if (STK.swap) {
+    // v15.24: a different size goes out for this order only.
+    var sw = STK.swap.row, swHave = (sw.packed || 0) + (sw.loose || 0), swAfter = swHave - stkQty();
+    var swBtn = 'min-height:38px;padding:7px 12px;background:transparent;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;';
+    body.innerHTML =
+      '<div class="stk-amber" style="font-weight:800;font-size:12.5px;letter-spacing:.04em;">⇄ DIFFERENT SIZE — THIS ORDER ONLY</div>' +
+      '<div style="margin-top:6px;font-size:12.5px;opacity:.85;">Sending</div>' +
+      '<div style="font-weight:800;">' + stkEsc(sw.product) +
+        ' <span style="font-size:11.5px;padding:2px 7px;border-radius:999px;white-space:nowrap;background:rgba(0,197,255,.16);color:#00c5ff;border:1px solid rgba(0,197,255,.45);">× ' +
+        stkPack(sw.product) + ' pack</span></div>' +
+      '<div style="margin-top:3px;">On the shelf <b>' + swHave + '</b> → after this order <b style="color:' +
+        (swAfter < 0 ? '#ff5252' : '#00c5ff') + ';">' + Math.max(0, swAfter) + '</b>' +
+        (swAfter < 0 ? ' <span style="color:#ff5252;font-weight:800;">— short by ' + Math.abs(swAfter) + '</span>' : '') +
+      '</div>' +
+      '<div style="margin-top:7px;font-size:12.5px;opacity:.85;">instead of</div>' +
+      '<div style="font-weight:700;text-decoration:line-through;opacity:.75;">' + stkEsc(STK.choice.product) + '</div>' +
+      '<div style="margin-top:6px;font-size:12px;opacity:.8;">Stock comes off the size you send. The listing stays linked to its own size for the next order.</div>' +
+      '<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" onclick="stkSwapOpen()" style="' + swBtn + 'flex:1;color:#00c5ff;border:1px solid rgba(0,197,255,.5);">Pick another size</button>' +
+        '<button type="button" onclick="stkSwapUndo()" style="' + swBtn + 'flex:1;color:#ff8a80;border:1px solid rgba(255,82,82,.5);">↩ Undo — send the listed size</button>' +
       '</div>';
   } else if (STK.choice) {
     var have  = (STK.choice.packed || 0) + (STK.choice.loose || 0);
@@ -2126,10 +2199,16 @@ function stkPaint() {
   // The panel is the one place the answer lives, so it must LOOK like the answer:
   // calm blue when a shelf is chosen, amber when nothing will be deducted.
   // A wrong pack is NOT "linked" — it deducts nothing, so it must not look settled.
-  var linked = !!STK.choice && (stkIsCombo() ? stkComboPackOk() : stkPack(STK.choice.product) === stkOrderPack());
+  var linked = !!STK.choice && (stkIsCombo() ? stkComboPackOk() : stkPack(stkSentRow().product) === stkOrderPack());
+  /* v15.24: the way into a swap — a stone diya listing, one item, backend ready. */
+  if (STK.choice && !STK.swap && !stkIsCombo() && _opHasSwap === true && stkSwapable(STK.choice)) {
+    body.innerHTML +=
+      '<button type="button" class="stk-amber" onclick="stkSwapOpen()" style="margin-top:9px;min-height:40px;padding:7px 12px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.55);border-radius:8px;font-size:13.5px;font-weight:800;cursor:pointer;width:100%;">' +
+      '⇄ Send a different size (this order only)</button>';
+  }
   /* v15.2: the way into a combo. Offered whenever line 1 is set — a combo
      listing, or two pieces the marketplace printed as one order line. */
-  if (STK.choice) {
+  if (STK.choice && !STK.swap) {
     body.innerHTML +=
       '<button type="button" onclick="stkAddItem()" style="margin-top:9px;min-height:38px;padding:7px 12px;background:transparent;color:#00c5ff;border:1px dashed rgba(0,197,255,.6);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;width:100%;">' +
       '＋ Add another item (combo / 2 products in this order)</button>';
@@ -2145,8 +2224,9 @@ function stkEsc(s) {
 /* Forget the current answer without touching the box the packer is typing in.
    Called the instant the product name stops matching the answer we hold. */
 function stkDisarm() {
-  STK.choice = null; STK.source = ''; STK.options = []; STK.extra = []; STK.mainQty = 1;
+  STK.choice = null; STK.source = ''; STK.options = []; STK.extra = []; STK.mainQty = 1; STK.swap = null;
   var hid = stkEl('stockId'); if (hid) hid.value = '';
+  var hsw = stkEl('stockSwapFrom'); if (hsw) hsw.value = '';
   var hl = stkEl('stockLines'); if (hl) hl.value = '';
   var body = stkEl('stockBody'), panel = stkEl('stockPanel');
   if (panel && body) { panel.style.display = 'block'; body.innerHTML = '<span style="opacity:.75;">Checking the warehouse…</span>'; }
@@ -2161,9 +2241,10 @@ function stkOpenPicker() {
   if (opening) {
     var hint = stkEl('stockPickHint');
     if (hint) {
-      var adding = STK.pickFor === 'add';
-      hint.style.display = adding ? 'block' : 'none';
-      hint.textContent = adding ? 'Pick item ' + (stkLines().length + 1) + ' of this combo / order:' : '';
+      var adding = STK.pickFor === 'add', swapping = STK.pickFor === 'swap';
+      hint.style.display = (adding || swapping) ? 'block' : 'none';
+      hint.textContent = adding ? 'Pick item ' + (stkLines().length + 1) + ' of this combo / order:'
+        : swapping ? 'Tap the size you are SENDING for this order. The listing keeps its own size.' : '';
     }
     stkRenderList('');
     var s = stkEl('stockSearch'); if (s) { s.value = ''; s.focus(); }
@@ -2175,7 +2256,18 @@ function stkRenderList(q) {
   var host = stkEl('stockList'); if (!host) return;
   q = String(q || '').toLowerCase().trim();
   var rows = STK.list || [];
-  if (q) {
+  /* v15.24: a swap offers only the other sizes of the same product family, in the
+     order's own pack (another pack would deduct nothing), with stock first. */
+  if (STK.pickFor === 'swap') {
+    var swWant = stkOrderPack(), listedId = STK.choice ? STK.choice.id : '';
+    rows = rows.filter(function (r) { return stkSwapable(r) && r.id !== listedId && stkPack(r.product) === swWant; })
+      .sort(function (a, b) {
+        var ha = ((a.packed || 0) + (a.loose || 0)) > 0 ? 0 : 1, hb = ((b.packed || 0) + (b.loose || 0)) > 0 ? 0 : 1;
+        if (ha !== hb) return ha - hb;
+        return String(a.product).localeCompare(String(b.product));
+      });
+    if (q) rows = rows.filter(function (r) { return String(r.product || '').toLowerCase().indexOf(q) !== -1; });
+  } else if (q) {
     rows = rows.filter(function (r) { return String(r.product || '').toLowerCase().indexOf(q) !== -1; });
   } else if (STK.options && STK.options.length) {
     var top = {}, ordered = [];
@@ -2183,7 +2275,11 @@ function stkRenderList(q) {
     rows.forEach(function (r) { if (!top[r.id]) ordered.push(r); });
     rows = ordered;
   }
-  if (!rows.length) { host.innerHTML = '<div style="padding:10px;opacity:.7;font-size:13px;">Nothing matches that.</div>'; return; }
+  if (!rows.length) {
+    host.innerHTML = '<div style="padding:10px;opacity:.7;font-size:13px;">' +
+      (STK.pickFor === 'swap' && !q ? 'No other size of this product in a ' + stkOrderPack() + ' Qty pack on the stock list.' : 'Nothing matches that.') + '</div>';
+    return;
+  }
   /* The pack size gets its OWN element on every row — never left as a substring of
      the name for the eye to find. Rows that are the wrong pack for this order stay
      reachable (occasionally the shelf really is named differently) but are dimmed and
@@ -2212,6 +2308,22 @@ function stkPick(id) {
   var row = null;
   for (var i = 0; i < STK.list.length; i++) if (STK.list[i].id === id) { row = STK.list[i]; break; }
   if (!row) return;
+  if (STK.pickFor === 'swap') {
+    // v15.24: the size actually packed for THIS order. Same pack as the order, or
+    // the backend refuses the deduction — so refuse here, in words.
+    var swWant = stkOrderPack(), swGot = stkPack(row.product);
+    if (swGot !== swWant) {
+      alert('Pack sizes do not match.\n\nThis order is a ' + swWant + ' Qty pack.\n"' + row.product + '" is a ' + swGot +
+            ' Qty pack.\n\nPick the ' + swWant + ' Qty row of the size you are sending.');
+      return;
+    }
+    if (STK.choice && row.id === STK.choice.id) { stkSwapUndo(); return; }
+    STK.swap = { row: row, from: STK.choice };
+    STK.pickFor = 'main';
+    var psw = stkEl('stockPicker'); if (psw) psw.style.display = 'none';
+    stkPaint();
+    return;
+  }
   if (STK.pickFor === 'add') {
     // v15.2: another line of a combo. The same item twice is one line with a
     // higher count — use + on that line instead.
@@ -2236,7 +2348,7 @@ function stkPick(id) {
         'Stock will NOT be deducted while they disagree.\n\n' +
         'If this listing is a COMBO of different products, press OK, then tap ＋ Add another item for the rest.\n\n' +
         'Pick this anyway?')) return;
-  STK.choice = row; STK.source = 'chosen';
+  STK.choice = row; STK.source = 'chosen'; STK.swap = null;
   var p = stkEl('stockPicker'); if (p) p.style.display = 'none';
   stkPaint();
 }
@@ -3093,10 +3205,16 @@ document.getElementById("orderForm").addEventListener("submit", function(e){
             return;
         }
     }
+    // v15.24: a different size is sent only through a backend that will not remember it.
+    if(STK.swap && _opHasSwap!==true){
+        alert("SEND A DIFFERENT SIZE is not ready on the server yet.\n\nPress ↩ Undo in 📦 Stock, or wait until the Apps Script is updated to v15.24.");
+        return;
+    }
     if(_stkId && STK.choice && !stkIsCombo()){
-        var _wantPack=stkOrderPack(), _gotPack=stkPack(STK.choice.product);
+        var _sentRow=stkSentRow();
+        var _wantPack=stkOrderPack(), _gotPack=stkPack(_sentRow.product);
         if(_wantPack!==_gotPack){
-            if(!confirm("WRONG PACK — STOCK WILL NOT BE DEDUCTED\n\nThis order is a "+_wantPack+" Qty pack.\nThe linked shelf \""+STK.choice.product+"\" is a "+_gotPack+" Qty pack.\n\nThey are different products, so nothing will come off either shelf.\n\nPress Cancel to pick the "+_wantPack+" Qty row (📦 Stock → Change).\n\nSave without deducting stock?")){
+            if(!confirm("WRONG PACK — STOCK WILL NOT BE DEDUCTED\n\nThis order is a "+_wantPack+" Qty pack.\nThe linked shelf \""+_sentRow.product+"\" is a "+_gotPack+" Qty pack.\n\nThey are different products, so nothing will come off either shelf.\n\nPress Cancel to pick the "+_wantPack+" Qty row (📦 Stock → Change).\n\nSave without deducting stock?")){
                 var _sp2=document.getElementById('stockPanel');
                 if(_sp2 && _sp2.scrollIntoView) _sp2.scrollIntoView({behavior:'smooth',block:'center'});
                 stkOpenPicker();
@@ -3242,7 +3360,8 @@ document.getElementById("orderForm").addEventListener("submit", function(e){
             } else if(_stk.attempted && _stk.ok && _stk.result){
                 _stkLine = "\n\nSTOCK: "+_stk.result.product
                          +"\n  "+_stk.result.before+" → "+_stk.result.after
-                         +(_stk.result.short ? "  ⚠ SHORT BY "+_stk.result.short : "");
+                         +(_stk.result.short ? "  ⚠ SHORT BY "+_stk.result.short : "")
+                         +(_stk.swap ? "\n  ⇄ Sent instead of: "+(_stk.swapFrom||'the listed size')+" (this order only)" : "");
             } else if(_stk.resent){
                 _stkLine = "\n\nSTOCK: updated when the order was first saved.";
             } else if(_stk.attempted && _stk.reason==='unmapped'){
@@ -3349,8 +3468,9 @@ function resetForm(){
     _opSrcQty=null; _opShowQtyNotice(1);
     // The stock choice belongs to the order just saved — carrying it into the
     // next one is how the wrong shelf gets debited.
-    STK.choice=null; STK.source=''; STK.lastTitle=''; STK.options=[]; STK.extra=[]; STK.mainQty=1; STK.pickFor='main';
+    STK.choice=null; STK.source=''; STK.lastTitle=''; STK.options=[]; STK.extra=[]; STK.mainQty=1; STK.pickFor='main'; STK.swap=null;
     var _sl=document.getElementById('stockLines'); if(_sl) _sl.value='';
+    var _ssw=document.getElementById('stockSwapFrom'); if(_ssw) _ssw.value='';
     var _sp=document.getElementById('stockPanel'); if(_sp) _sp.style.display='none';
     var _spk=document.getElementById('stockPicker'); if(_spk) _spk.style.display='none';
     var _sid=document.getElementById('stockId'); if(_sid) _sid.value='';
