@@ -973,7 +973,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.24"; // ← change here on every release
+var APP_VERSION = "v15.25"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -2900,6 +2900,15 @@ function _renderTrackerOrders(){
     var packWarn = multi
       ? '<div style="margin-top:6px;background:rgba(255,152,0,.14);border-left:3px solid #ff9800;border-radius:4px;padding:5px 8px;font-size:11.5px;font-weight:800;color:#ff9800;">⚠️ PACK '+q+' UNITS — this buyer ordered '+q+', not 1</div>'
       : '';
+    // v15.25: a second label (new invoice) for an Order ID that was already
+    // saved here — a Flipkart replacement, or the same parcel re-labelled.
+    var rs = o.reship;
+    var reshipNote = rs
+      ? '<div style="margin-top:6px;background:rgba(255,152,0,.14);border-left:3px solid #ff9800;border-radius:4px;padding:5px 8px;font-size:11.5px;font-weight:700;color:#ff9800;">🔁 NEW LABEL for an order already saved'
+        + (rs.on?(' on '+_trkEsc(String(rs.on).replace(/\s+\d{1,2}:\d{2}(:\d{2})?$/,''))):'')
+        + (rs.serial?(' (serial '+_trkEsc(rs.serial)+')'):'')
+        + '. Replacement or second parcel → pack it and Save. Same parcel re-labelled → do not save again.</div>'
+      : '';
     var ownerBtn = _opOwner ? ('<button class="op-mark-done" data-idx="'+i+'" style="margin-top:8px;background:transparent;border:1px solid #ff9800;color:#ff9800;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">✔ Mark already processed</button>') : '';
     html += '<div class="trk-row" data-idx="'+i+'" style="border:1px solid '+(multi?'rgba(255,152,0,.55)':'rgba(0,197,255,.25)')+';border-left:'+(multi?'4px solid #ff9800':'1px solid rgba(0,197,255,.25)')+';border-radius:8px;padding:10px 12px;cursor:pointer;background:'+(multi?'rgba(255,152,0,.06)':'rgba(0,197,255,.05)')+';">'
       + '<div style="display:flex;align-items:center;gap:8px;justify-content:space-between;">'
@@ -2909,6 +2918,7 @@ function _renderTrackerOrders(){
       + '<div style="font-size:11.5px;opacity:.85;margin-top:2px;">'+_trkEsc(line2)+'</div>'
       + (meta?('<div style="font-size:11.5px;opacity:.85;margin-top:2px;">'+_trkEsc(meta)+'</div>'):'')
       + packWarn
+      + reshipNote
       + '<div style="font-size:10.5px;opacity:.6;margin-top:3px;font-family:monospace;">'+_trkEsc(o.orderId||'no order id')+(o.invoiceNo?(' · '+_trkEsc(o.invoiceNo)):'')+'</div>'
       + ownerBtn
       + '</div>';
