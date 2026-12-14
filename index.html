@@ -973,7 +973,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.25"; // ← change here on every release
+var APP_VERSION = "v15.26"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -2621,10 +2621,10 @@ var COURIER_RULES = {
     'Shopsy':       { allow:'eKart',      hint:'Locked: Shopsy → eKart only' },
     'ShopClues':    { allow:'Delhivery',  hint:'Locked: ShopClues → Delhivery only' },
     'Meesho':       { allow:'Delhivery',  hint:'Locked: Meesho → Delhivery only' },
-    // v15.10: Bazaar.in (bazaar.in, registered 19 Oct 2026). Its courier is not known yet,
-    // so Bazaar.in Shipping is pre-set but NOT locked — staff change it to what the label says.
+    // v15.10: Bazaar.in (bazaar.in, registered 19 Oct 2026). v15.26: its first order (13 Dec) ships
+    // by Delhivery (Bazaar.in pays the courier), so Delhivery is pre-set but NOT locked.
     // v15.12 (Founder rule): never a bare "Bazaar" — Amazon Bazaar and Bazaar.in are different.
-    'Bazaar.in':    { allow:null, pick:'Bazaar.in Shipping', hint:'Bazaar.in → Bazaar.in Shipping (change it if the label names another courier)' },
+    'Bazaar.in':    { allow:null, pick:'Delhivery', hint:'Bazaar.in → Delhivery (Bazaar.in pays the courier; change it if the label names another one)' },
     // v15.11: JioMart (vendor UEO898, account awaiting approval 19 Oct 2026) — same pattern.
     'JioMart':      { allow:null, pick:'Delhivery', hint:'JioMart → Delhivery (change it if the label names another courier)' },
     // v15.19: IBI Website ships by ST Courier or by any Shiprocket courier (Amazon Shipping, Delhivery, Xpressbees…).

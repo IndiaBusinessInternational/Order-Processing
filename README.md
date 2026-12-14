@@ -1,5 +1,7 @@
 # Order-Processing v15.24
 
+v15.26 (14 Dec 2026): Bazaar.in orders pre-select Delhivery (first order 13 Dec; Bazaar.in pays the courier). Staff can still change it.
+
 v15.24 (7 Dec 2026): Stock panel "Send a different size (this order only)" for stone diyas. Staff pick the size actually packed; this order's units come off that size, the order row's Stock Updated note says "SENT INSTEAD OF ...", and the listing keeps its own stock link for the next order. Needs GAS v15.24 (ping feature "swap"); with an older script the option stays hidden.
 
 v15.23 (6 Dec 2026): the seller SKU separates variants that share one listing title and states the pack.
