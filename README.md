@@ -1,4 +1,4 @@
-# Order-Processing v15.24
+# Order-Processing v15.26
 
 v15.26 (14 Dec 2026): Bazaar.in orders pre-select Delhivery (first order 13 Dec; Bazaar.in pays the courier). Staff can still change it.
 
