@@ -1,6 +1,6 @@
-# Order-Processing v15.27
+# Order-Processing v15.28
 
-v15.27 (21 Dec 2026): Scan button for the IBI-00001 labels (ibi-scan.js: phone camera, hand scanner or typing). It fills the product or checks it against the order. A wrong product gives a red alert with sound and the order cannot be saved until the right one is scanned or the Owner PIN accepts it; stock then comes off the item sent, for that order only.
+v15.28 (21 Dec 2026): Scan button for the IBI-00001 labels (ibi-scan.js: phone camera, hand scanner or typing). It fills the product or checks it against the order. A wrong product gives a red alert with sound and the order cannot be saved until the right one is scanned or the Owner PIN accepts it; stock then comes off the item sent, for that order only.
 
 v15.26 (14 Dec 2026): Bazaar.in orders pre-select Delhivery (first order 13 Dec; Bazaar.in pays the courier). Staff can still change it.
 
