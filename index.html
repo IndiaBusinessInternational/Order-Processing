@@ -637,7 +637,8 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 .topbar-right ibi-share-button{color:var(--cyan)!important}
 </style>
 <script src="ibi-share.js" defer data-slot=".topbar-right"></script>
-<script src="ibi-scan.js?v=15.27" defer></script>
+<script src="ibi-scan.js?v=15.29" defer></script>
+<script src="ibi-label.js?v=15.29" defer></script>
 </head>
 <body>
 
@@ -833,6 +834,12 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
         </div>
       </div>
 
+      <!-- v15.29: how many boxes this order goes out in. Each box gets its own round QR labels. -->
+      <div class="form-group">
+        <label for="parcelsInput">Number of Parcels <span class="sub">— boxes this order is packed in (each gets its own QR label)</span></label>
+        <input type="number" step="1" min="1" max="20" inputmode="numeric" name="parcels" id="parcelsInput" value="1" required>
+      </div>
+
       <!-- Multi-unit banner. The product name carries a pack spec ("…, 1 Qty")
            that says nothing about how many units this buyer bought, so the
            count is stated here in words the packer cannot misread. -->
@@ -936,6 +943,11 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 </form>
 </div>
 
+<!-- PACKAGE LABELS (v15.29): round QR labels for the parcels, printed 80 to an A4 sticker sheet (ibi-label.js) -->
+<div class="hist-section" style="margin-top:4px;">
+  <div class="hist-card-wrap" id="labelCard"></div>
+</div>
+
 <!-- RECENT SUBMISSIONS -->
 <div class="hist-section" style="margin-top:4px;">
   <div class="hist-card-wrap">
@@ -992,7 +1004,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.28"; // ← change here on every release
+var APP_VERSION = "v15.29"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -3520,6 +3532,7 @@ document.getElementById("orderForm").addEventListener("submit", function(e){
             // v15.8: the server already had this save — nothing new was written.
             alert("ALREADY SAVED.\n\nThis order was saved earlier"+(result.savedAt ? " ("+result.savedAt+")" : "")+".\nSerial Number: "+result.serialNumber
                   +"\n\nNothing new was written and stock was NOT deducted again.\n\nPACK "+_qtyNow+" UNIT"+(_qtyNow===1?'':'S')+" of:\n"+(data.productName||''));
+            opLabelQueue(result, data);   // v15.29: its label, in case it was never printed
             resetForm();
             _trkDropProcessed(data.orderId, data.invoiceNumber);
         } else if(result.status==="success"){
@@ -3550,9 +3563,12 @@ document.getElementById("orderForm").addEventListener("submit", function(e){
             } else if(_stk.attempted && !_stk.ok){
                 _stkLine = "\n\nSTOCK: not deducted ("+(_stk.reason||'failed')+"). The order is saved; adjust stock by hand.";
             }
+            var _lblN = (result.label && result.label.code) ? 2 * (parseInt(result.label.parcels,10) || 1) : 0;
             alert("SUCCESS!\n\nSaved to Google Sheet.\nSerial Number: "+result.serialNumber
                   +"\n\nPACK "+_qtyNow+" UNIT"+(_qtyNow===1?'':'S')+" of:\n"+(data.productName||'')
-                  +_stkLine);
+                  +_stkLine
+                  +(_lblN ? "\n\nLABELS: "+_lblN+" round QR labels are waiting under Package Labels ("+(_lblN/2)+" parcel"+(_lblN===2?'':'s')+": 1 outside + 1 inside each)." : ""));
+            opLabelQueue(result, data);   // v15.29
             addToHistory({
                 serial:result.serialNumber, entryDT:entryDateTime,
                 orderId:data.orderId, invoiceNumber:data.invoiceNumber, platform:data.platform, courier:data.courier,
@@ -3670,6 +3686,30 @@ function resetForm(){
 // HISTORY
 function loadHistory(){ try{ return JSON.parse(localStorage.getItem(HISTORY_KEY))||[]; }catch(e){ return[]; } }
 function saveHistory(a){ localStorage.setItem(HISTORY_KEY,JSON.stringify(a)); }
+/* v15.29: PACKAGE LABELS. The server gives every saved order a Label Code; the
+   label itself (round, 22 mm, QR = P<serial>-<parcel>-<code>) is drawn and
+   printed by ibi-label.js. Nothing about the buyer is in the QR. */
+function opLabelPost(body){
+    return fetch(SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+                               body: JSON.stringify(opAuthBody(body)) })
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+            if (j && j.code === 'auth') opAuthMaybeLost('Sign in to print package labels.', null);
+            return j;
+        });
+}
+function opLabelQueue(result, data){
+    try {
+        if (!window.IBILabel || !result || !result.label || !result.label.code) return;
+        IBILabel.add({ serial: result.serialNumber, parcels: result.label.parcels, code: result.label.code,
+                       orderId: (data && data.orderId) || '' }, true);
+    } catch(e){}
+}
+document.addEventListener('DOMContentLoaded', function(){
+    var host = document.getElementById('labelCard');
+    if (host && window.IBILabel) IBILabel.init({ host: host, post: opLabelPost, toast: (typeof fjToast === 'function') ? fjToast : null });
+});
+
 function addToHistory(entry){
     var h=loadHistory(); h.unshift(entry);
     if(h.length>MAX_HISTORY) h=h.slice(0,MAX_HISTORY);
@@ -3710,6 +3750,7 @@ function renderHistory(history){
                 +'<span class="hist-date">'+( item.pickupDate||'')+(item.pickupDay?' ('+item.pickupDay+')':'')+'</span>'
             +'</div>'
             +'<div class="hist-body">'
+                +(/^\d{1,9}$/.test(String(item.serial||'')) ? '<div class="hist-row"><button type="button" class="lbl-sec" onclick="if(window.IBILabel)IBILabel.again(\''+item.serial+'\',true)">🏷 Print its label again</button></div>' : '')
                 +'<div class="hist-row"><span class="hv strong">'+( item.entryDT||'—')+'</span></div>'
                 +'<div class="hd"></div>'
                 +'<div class="hist-row"><span class="hv strong">'+(item.courier||'')+'  ·  '+(item.pickupTime||'')+'</span></div>'

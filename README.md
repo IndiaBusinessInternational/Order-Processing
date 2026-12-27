@@ -1,4 +1,6 @@
-# Order-Processing v15.28
+# Order-Processing v15.29
+
+v15.29 (27 Dec 2026): a round QR label for every parcel. New field "Number of Parcels"; after Save the labels wait under "Package Labels" and print 80 to an A4 sticker sheet (2 per parcel: OUTSIDE on the box, INSIDE on the product cover; ibi-label.js). The QR holds only a short code (serial number, parcel number, 5 check letters), nothing about the buyer. IBI Returns Logger scans it and, signed in, reads the order from the backend. A serial number is never given out twice.
 
 v15.28 (22 Dec 2026): a renamed listing keeps its stock shelf. The backend also finds the link by ASIN or seller SKU (_StockMap keys starting id:), and ignores the Free Size ending Meesho adds. The exact title still wins; a wrong pack or an unknown item still asks.
 

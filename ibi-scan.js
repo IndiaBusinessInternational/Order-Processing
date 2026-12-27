@@ -2,6 +2,8 @@
    Reads the IBI-00001 labels made by IBI Inventory Management with the phone camera, a USB / Bluetooth hand
    scanner, or typing. It only READS the public item list of the Inventory app; it never changes stock.
      IBIScan.open({ title, onItem: function (item) {} })   item = { id, code, product }
+     IBIScan.open({ title, hint, onText: function (text) {} })   reads ANY code and hands its text over (the round package label, 27 Dec 2026)
+     IBIScan.open({ ..., onPackage: function (text) {} })   in a product scan: called when the round package label is scanned instead
      IBIScan.rel(scannedId, wantedId)   'same' | 'unit' (scanned = one piece of the wanted pack) | 'pack' (same product, other pack) | 'other'
      IBIScan.packRow(id, n)             id of the same product's n Qty row, or ''
      IBIScan.parts(id)                  [{id, qty, product}] of a set (kit) row, or null
@@ -127,6 +129,7 @@
       '<form><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="Item code" placeholder="Or type IBI-00017"><button type="submit">OK</button></form></div></div>';
     w.querySelector('b').textContent = o.title || 'Scan a barcode';
     var p = w.querySelector('p'), inp = w.querySelector('input');
+    if (o.hint) { inp.placeholder = o.hint; inp.setAttribute('aria-label', o.hint); }
     function say(t, bad) { p.textContent = t; p.className = bad ? 'bad' : ''; }
     function camOff() { var c = cam; cam = null; if (c) try { c.stop().catch(function () {}); } catch (e) {} }
     function gone() { if (shut) return; shut = true; S.dlg = null; camOff(); w.remove(); document.body.style.overflow = ov; window.removeEventListener('popstate', gone); document.removeEventListener('keydown', esc, true); try { back.focus({ preventScroll: true }); } catch (e) {} }
@@ -134,6 +137,9 @@
     function esc(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }
     function got(t) {
       if (hit || shut) return; hit = true; t = String(t || '').trim();
+      var isPkg = /^P\d{1,9}-\d{1,2}-[A-Z0-9]{5}$/i.test(t);                    // the round package label of Order Processing
+      if (o.onText || (isPkg && o.onPackage)) { if (navigator.vibrate) navigator.vibrate(60); return close(function () { (o.onText || o.onPackage)(t); }); }
+      if (isPkg) { say('That is the round package label. Scan the IBI barcode on the product itself.', true); setTimeout(function () { hit = false; }, 1500); return; }
       var it = find(t), ok = function (x) { if (navigator.vibrate) navigator.vibrate(60); close(function () { o.onItem(x); }); };
       if (it) return ok(it);
       say('Looking up ' + t + '…');
@@ -147,11 +153,16 @@
     w.querySelector('.ibisc-h button').onclick = function () { close(); }; w.onmousedown = function (e) { if (e.target === w) close(); };
     w.querySelector('form').onsubmit = function (e) { e.preventDefault(); e.stopPropagation(); if (inp.value.trim()) { hit = false; got(inp.value); } };
     if (!('ontouchstart' in window)) inp.focus();                              // laptop: a USB / Bluetooth hand scanner types here and presses Enter
-    load().catch(function () {});
+    if (!o.onText) load().catch(function () {});
     function start() {
       if (shut) return; var q = new window.Html5Qrcode('ibiscBox');
-      q.start({ facingMode: 'environment' }, { fps: 10, qrbox: function (vw, vh) { return { width: Math.floor(vw * .85), height: Math.floor(Math.min(vh, vw) * .5) }; } }, got, function () {})
-        .then(function () { cam = q; if (shut) return camOff(); if (!hit) say('Hold the barcode inside the box.'); }, function () { if (!shut) say('The camera could not start. Allow the camera for this site, or type the code below.', true); });
+      var cfg = { fps: 10, qrbox: function (vw, vh) { return { width: Math.floor(vw * .85), height: Math.floor(Math.min(vh, vw) * .5) }; } };
+      if (o.onText) {                                                          // a 10 mm QR: square box, sharper picture
+        cfg.qrbox = function (vw, vh) { var m = Math.floor(Math.min(vw, vh) * .7); return { width: m, height: m }; };
+        cfg.videoConstraints = { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } };
+      }
+      q.start({ facingMode: 'environment' }, cfg, got, function () {})
+        .then(function () { cam = q; if (shut) return camOff(); if (!hit) say(o.onText ? 'Hold the round label inside the box, about a hand away.' : 'Hold the barcode inside the box.'); }, function () { if (!shut) say('The camera could not start. Allow the camera for this site, or type the code below.', true); });
     }
     if (window.Html5Qrcode) return start();
     var j = document.createElement('script'); j.src = LIB; j.onload = start; j.onerror = function () { say('The camera scanner could not load. Check the internet, or type the code below.', true); }; document.head.appendChild(j);
