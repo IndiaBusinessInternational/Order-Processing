@@ -637,8 +637,8 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 .topbar-right ibi-share-button{color:var(--cyan)!important}
 </style>
 <script src="ibi-share.js" defer data-slot=".topbar-right"></script>
-<script src="ibi-scan.js?v=15.29" defer></script>
-<script src="ibi-label.js?v=15.29" defer></script>
+<script src="ibi-scan.js?v=15.30" defer></script>
+<script src="ibi-label.js?v=15.30" defer></script>
 </head>
 <body>
 
@@ -1004,7 +1004,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.29"; // ← change here on every release
+var APP_VERSION = "v15.30"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -2076,7 +2076,17 @@ function stkIsCombo() { return !!STK.choice && STK.extra && STK.extra.length > 0
 function stkComboPieces() {
   return stkLines().reduce(function (s, l) { return s + stkPack(l.row.product) * l.qty; }, 0);
 }
+/* v15.30: an order naming several products ("| SKU: A; B; C"). Same rule as
+   _opManySkus_ in the .gs. Its Qty Sold counts every piece of the order. */
+function stkManySkus() {
+  var m = String((stkEl('productInput') || {}).value || '').match(/\bSKU\s*:\s*([^|]+)/i);
+  var s = (m ? m[1].split(';') : []).map(function (x) { return x.trim(); }).filter(Boolean);
+  return s.filter(function (x, i) { return s.indexOf(x) === i; }).length >= 2;
+}
+function stkPerOrder() { return stkLines().reduce(function (a, l) { return a + l.qty; }, 0); }
+function stkCountOk() { return !stkManySkus() || stkQty() % stkPerOrder() === 0; }
 function stkComboPackOk() {
+  if (stkManySkus()) return stkCountOk();
   var want = stkOrderPack();
   return want <= 1 || stkComboPieces() === want;
 }
@@ -2281,7 +2291,7 @@ function stkPaint() {
     : '';
 
   if (stkIsCombo()) {
-    var lines = stkLines(), packOk = stkComboPackOk(), sold = stkComboTimes(stkQty());
+    var lines = stkLines(), packOk = stkComboPackOk(), sold = stkCountOk() ? stkComboTimes(stkQty()) : 1;
     var btn = 'min-width:36px;height:36px;padding:0 10px;background:transparent;color:#00c5ff;border:1px solid rgba(0,197,255,.5);border-radius:6px;font-size:16px;font-weight:800;cursor:pointer;';
     body.innerHTML =
       '<div style="font-weight:800;color:#00c5ff;font-size:12.5px;letter-spacing:.04em;">COMBO — ' + lines.length +
@@ -2307,10 +2317,16 @@ function stkPaint() {
       }).join('') +
       (packOk ? ''
         : '<div style="margin-top:8px;color:#ff5252;font-weight:800;">⚠ Pieces do not add up — nothing will be deducted</div>' +
+          (stkManySkus()
+            ? '<div style="margin-top:2px;font-size:13px;opacity:.9;">The buyer ordered <b>' + stkQty() + '</b> pieces but this list has <b>' +
+              stkPerOrder() + '</b>. Press <b>+</b> on the product that was bought more than once.</div>'
+            :
           '<div style="margin-top:2px;font-size:12.5px;opacity:.9;">This listing is a <b>' + stkOrderPack() +
-            ' Qty</b> pack but the combo has <b>' + stkComboPieces() + '</b> pieces. Fix the per-order counts.</div>') +
+            ' Qty</b> pack but the combo has <b>' + stkComboPieces() + '</b> pieces. Fix the per-order counts.</div>')) +
       '<div style="margin-top:6px;font-size:12px;opacity:.75;">' +
-        (STK.source === 'remembered'
+        (STK.source === 'multi'
+          ? 'Every product in this order was filled in from its own link. Check them against the packing slip.'
+          : STK.source === 'remembered'
           ? 'Remembered combo from the last time this listing was packed.'
           : 'Saved as this listing\'s combo — next time every item fills in by itself.') +
       '</div>';
@@ -2342,6 +2358,7 @@ function stkPaint() {
     var wantP = stkOrderPack(), gotP = stkPack(STK.choice.product);
     var packBad = (wantP !== gotP);
     body.innerHTML =
+      (stkManySkus() ? '<div style="margin-bottom:6px;color:#ff5252;font-weight:800;">⚠ This order has different products. Add each one below, or all ' + stkQty() + ' pieces come off this one item.</div>' : '') +
       '<div style="font-weight:800;">' + stkEsc(STK.choice.product) +
         ' <span style="font-size:11.5px;padding:2px 7px;border-radius:999px;white-space:nowrap;' +
           (packBad ? 'background:rgba(255,82,82,.18);color:#ff8a80;border:1px solid rgba(255,82,82,.5);'
@@ -2924,7 +2941,8 @@ function _opShowQtyNotice(q){
   var n=parseInt(q,10); if(isNaN(n)||n<1) n=1;
   if(n>1){
     var prod=(document.getElementById('productInput')||{}).value||'this item';
-    box.innerHTML='⚠️ PACK '+n+' UNITS — the buyer ordered <u>'+n+'</u> of “'+_trkEsc(prod)+'”.'
+    if(stkManySkus()) box.innerHTML='⚠️ PACK '+n+' PIECES: this order has different products. Pack every one listed under Stock.';
+    else box.innerHTML='⚠️ PACK '+n+' UNITS — the buyer ordered <u>'+n+'</u> of “'+_trkEsc(prod)+'”.'
       +'<br><span style="font-weight:600;opacity:.9;">The “1 Qty” inside the product name is the pack size of ONE unit. Put '+n+' in the box.</span>';
     box.style.display='block';
     if(fld){ fld.style.borderColor='#ff9800'; fld.style.background='rgba(255,152,0,.10)'; fld.style.fontWeight='800'; }

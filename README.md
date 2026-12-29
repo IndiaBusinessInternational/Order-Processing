@@ -1,4 +1,6 @@
-# Order-Processing v15.29
+# Order-Processing v15.30
+
+v15.30 (29 Dec 2026): several products in one order fill in by themselves. A joined order title is split and each product is looked up by its own saved link, so each comes off its own shelf; if the pieces do not add up to Qty Sold nothing is deducted.
 
 v15.29 (27 Dec 2026): a round QR label for every parcel. New field "Number of Parcels"; after Save the labels wait under "Package Labels" and print 80 to an A4 sticker sheet (2 per parcel: OUTSIDE on the box, INSIDE on the product cover; ibi-label.js). The QR holds only a short code (serial number, parcel number, 5 check letters), nothing about the buyer. IBI Returns Logger scans it and, signed in, reads the order from the backend. A serial number is never given out twice.
 
