@@ -637,8 +637,8 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 .topbar-right ibi-share-button{color:var(--cyan)!important}
 </style>
 <script src="ibi-share.js" defer data-slot=".topbar-right"></script>
-<script src="ibi-scan.js?v=15.30" defer></script>
-<script src="ibi-label.js?v=15.30" defer></script>
+<script src="ibi-scan.js?v=15.31" defer></script>
+<script src="ibi-label.js?v=15.31" defer></script>
 </head>
 <body>
 
@@ -729,6 +729,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
             <option>ShopClues</option>
             <option>Meesho</option>
             <option>Bazaar.in</option>
+            <option>BlueOwl</option>
             <option>JioMart</option>
             <option>IBI Website</option>
             <option>MyStore.in</option>
@@ -1004,7 +1005,7 @@ button,.btn,select,input,[role="button"]{overflow-wrap:normal}
 // Scheme:
 //   • Small patch  (bug fix / UI tweak): bump the part after the dot →  v10.9 → v10.10 → v10.11 …
 //   • Big feature  (new module / major change): bump the whole number, drop the dot →  v10.x → v11 → v12 …
-var APP_VERSION = "v15.30"; // ← change here on every release
+var APP_VERSION = "v15.31"; // ← change here on every release
 // ─────────────────────────────────────────────
 (function(){
     var chip = document.getElementById('verChip');
@@ -2823,6 +2824,9 @@ var COURIER_RULES = {
     // by Delhivery (Bazaar.in pays the courier), so Delhivery is pre-set but NOT locked.
     // v15.12 (Founder rule): never a bare "Bazaar" — Amazon Bazaar and Bazaar.in are different.
     'Bazaar.in':    { allow:null, pick:'Delhivery', hint:'Bazaar.in → Delhivery (Bazaar.in pays the courier; change it if the label names another one)' },
+    // v15.31: BlueOwl (blueowl.online, vendor 1027). It books the courier itself and no real label has been
+    // seen yet, so nothing is pre-picked and no label or order-number format is assumed.
+    'BlueOwl':      { allow:null, hint:'BlueOwl → choose the courier printed on the label (BlueOwl arranges it). Product Name: paste the BlueOwl name, then type  | SKU:  and the SKU from the BlueOwl panel, so the right stock item is found.' },
     // v15.11: JioMart (vendor UEO898, account awaiting approval 19 Oct 2026) — same pattern.
     'JioMart':      { allow:null, pick:'Delhivery', hint:'JioMart → Delhivery (change it if the label names another courier)' },
     // v15.19: IBI Website ships by ST Courier or by any Shiprocket courier (Amazon Shipping, Delhivery, Xpressbees…).
@@ -2839,7 +2843,7 @@ var COURIER_RULES = {
 /* v15.10: platforms whose orders are NOT in the Package Tracker yet (no label reader),
    so staff enter them by hand — the Order ID is then the only link to the ERP and to
    the duplicate guard, so it becomes required. Same box, relabelled: one input per fact. */
-var OP_MANUAL_ID_PLATFORMS = { 'Bazaar.in': 'Bazaar.in Order ID', 'JioMart': 'JioMart Order ID', 'IBI Website': 'IBI Website Order ID', 'MyStore.in': 'MyStore.in Order ID', 'IndiaMart': 'IndiaMart Order or Invoice No.' };
+var OP_MANUAL_ID_PLATFORMS = { 'Bazaar.in': 'Bazaar.in Order ID', 'BlueOwl': 'BlueOwl Order ID', 'JioMart': 'JioMart Order ID', 'IBI Website': 'IBI Website Order ID', 'MyStore.in': 'MyStore.in Order ID', 'IndiaMart': 'IndiaMart Order or Invoice No.' };
 var OP_OID_LABEL_HTML = null, OP_OID_PH = null;
 function _opOrderIdForPlatform(platform){
     var lbl = document.getElementById('orderIdLabel'), inp = document.getElementById('orderIdInput');

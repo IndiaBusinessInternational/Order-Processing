@@ -1,4 +1,6 @@
-# Order-Processing v15.30
+# Order-Processing v15.31
+
+v15.31 (31 Dec 2026): BlueOwl added as a platform, picked by hand. Its Order ID is required and the courier is chosen from the label (BlueOwl arranges it). Typing "| SKU: <seller SKU>" after the product name finds the saved stock link. Label reading waits for the first real BlueOwl label.
 
 v15.30 (29 Dec 2026): several products in one order fill in by themselves. A joined order title is split and each product is looked up by its own saved link, so each comes off its own shelf; if the pieces do not add up to Qty Sold nothing is deducted.
 
